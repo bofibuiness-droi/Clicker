@@ -19,6 +19,7 @@ import queue
 import sys
 import threading
 import time
+import traceback
 from datetime import datetime
 from pathlib import Path
 
@@ -59,8 +60,15 @@ import tkinter as tk  # built into Python: used for the "take a picture" screen
 # Settings - change these to tune the program.
 # ---------------------------------------------------------------------------
 
-# Folder where your target pictures are kept (next to this file).
-TARGETS_FOLDER = Path(__file__).resolve().parent / "targets"
+def program_folder():
+    """The folder this program lives in - works for main.py and Clicker.exe."""
+    if getattr(sys, "frozen", False):  # running as an .exe
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parent
+
+
+# Folder where your target pictures are kept (next to this file / the .exe).
+TARGETS_FOLDER = program_folder() / "targets"
 
 # How similar something on screen must be to a target before it is clicked.
 # 1.0 = exactly the same. Lower it (e.g. 0.75) if targets are missed,
@@ -385,5 +393,43 @@ class App:
             print("Watching again...")
 
 
+def self_test():
+    """Quick check that everything works. Run with:  python main.py --self-test"""
+    screen = grab_screen()
+    print(f"Screenshot OK: {screen.shape[1]}x{screen.shape[0]} pixels")
+
+    # Hide a patch of random dots in a copy of the screen, then find it.
+    patch = np.random.default_rng(1).integers(0, 256, (40, 40, 3), dtype=np.uint8)
+    test_screen = screen.copy()
+    test_screen[100:140, 200:240] = patch
+    found = find_on_screen(test_screen, patch)
+    if found is None or found[:2] != (220, 120):
+        raise RuntimeError(f"Picture search failed: {found}")
+    print("Picture search OK")
+
+    listener = keyboard.Listener(on_press=lambda key: None)
+    listener.start()
+    listener.stop()
+    print("Keyboard listener OK")
+
+    root = tk.Tk()
+    root.withdraw()
+    root.update()
+    root.destroy()
+    print("Windows (Tkinter) OK")
+    print("Self-test passed.")
+
+
 if __name__ == "__main__":
-    App().run()
+    if "--self-test" in sys.argv:
+        self_test()
+    else:
+        try:
+            App().run()
+        except Exception:
+            traceback.print_exc()
+            # An .exe closes its window straight away, so wait to let the
+            # user read the error first.
+            if getattr(sys, "frozen", False):
+                input("\nSomething went wrong (see above). Press Enter to close...")
+            sys.exit(1)

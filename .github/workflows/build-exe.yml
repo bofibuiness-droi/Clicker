@@ -1,0 +1,43 @@
+# Builds Clicker.exe on a Windows computer in the cloud every time code is
+# pushed to GitHub. Download it from the "Actions" tab: open the newest run
+# and click "Clicker-exe" under "Artifacts".
+name: Build Clicker.exe
+
+on:
+  push:
+  workflow_dispatch:   # adds a "Run workflow" button on the Actions tab
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install libraries
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: Build the .exe
+        run: >
+          pyinstaller --onefile --name Clicker
+          --hidden-import pynput.keyboard._win32
+          --hidden-import pynput.mouse._win32
+          main.py
+
+      - name: Test the .exe
+        run: |
+          .\dist\Clicker.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Upload the .exe
+        uses: actions/upload-artifact@v4
+        with:
+          name: Clicker-exe
+          path: dist/Clicker.exe

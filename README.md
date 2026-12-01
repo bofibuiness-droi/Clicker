@@ -18,7 +18,22 @@ watches your screen and clicks that thing every time it pops up.
 
 The keys work even while your game is the active window.
 
-## First-time setup (Windows)
+## Easiest: download Clicker.exe (no Python needed)
+
+GitHub builds `Clicker.exe` automatically every time code is pushed.
+
+1. On the GitHub page for this project, click the **Actions** tab.
+2. Click the newest run with a green tick ✅ named **Build Clicker.exe**.
+3. Scroll down to **Artifacts** and click **Clicker-exe**. A zip file downloads.
+4. Unzip it and put `Clicker.exe` in its own folder (e.g. `Documents\ClickerApp`).
+   Your pictures are saved in a `targets` folder next to the exe.
+5. Double-click `Clicker.exe`. A black window opens with messages - keep it open.
+
+Windows may warn "Windows protected your PC" because the exe is not signed by a
+company. Click **More info → Run anyway**. School or work computers may block
+unknown programs completely - then use the Python way below.
+
+## Running with Python instead (Windows)
 
 1. **Install Python** from <https://www.python.org/downloads/>.
    On the first installer screen, tick **"Add python.exe to PATH"**.
@@ -32,7 +47,7 @@ The keys work even while your game is the active window.
    python -m pip install -r requirements.txt
    ```
 
-## Running it
+### Starting the program
 
 ```
 python main.py
