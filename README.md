@@ -80,8 +80,15 @@ clearer names, like `golden_cookie.png`.
 
 ## Tips
 
-- **Draw the box tight** around the thing, with as little background as possible.
-  Background that changes (moving scenery, numbers) makes it harder to recognise.
+- **Pop-ups can appear anywhere.** Every half-second the whole screen is searched
+  again from scratch, so it does not matter where a pop-up shows up.
+- **Background is ignored.** When you take a picture, the program works out which
+  part of your box is the pop-up and makes the rest see-through (open the picture
+  in the `targets` folder to see what it kept). This way a pop-up is still found
+  when it appears over a different background.
+- **Draw the box fairly tight** around the thing - a little background is fine.
+- You can also put your own PNG pictures in the `targets` folder. See-through
+  parts of a PNG are ignored when searching.
 - Play in **windowed** or **borderless** mode. In some "exclusive fullscreen" games
   screenshots come out black, so nothing can be found.
 - Only your **main monitor** is watched.

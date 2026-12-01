@@ -101,7 +101,9 @@ pyautogui.PAUSE = 0.05
 def load_targets():
     """Load every picture in the targets folder.
 
-    Returns a list of (file name, picture) pairs.
+    Returns a list of (file name, picture, mask). The mask says which pixels
+    to compare: see-through (transparent) parts of a PNG are background and
+    are ignored. mask is None when the whole picture should be compared.
     """
     TARGETS_FOLDER.mkdir(exist_ok=True)
     targets = []
@@ -109,16 +111,58 @@ def load_targets():
         if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".bmp"):
             continue
         try:
-            picture = np.array(Image.open(path).convert("RGB"))
+            rgba = np.array(Image.open(path).convert("RGBA"))
         except Exception as error:
             print(f"  Could not open {path.name}: {error}")
             continue
+        picture = np.ascontiguousarray(rgba[:, :, :3])
+        visible = rgba[:, :, 3] > 127
         # A picture that is one flat colour would "match" everywhere.
-        if picture.std() < 1:
-            print(f"  Skipping {path.name}: it is all one colour.")
+        if visible.sum() < 25 or picture[visible].std() < 1:
+            print(f"  Skipping {path.name}: too small or all one colour.")
             continue
-        targets.append((path.name, picture))
+        mask = None
+        if not visible.all():
+            mask = cv2.merge([visible.astype(np.uint8) * 255] * 3)
+        targets.append((path.name, picture, mask))
     return targets
+
+
+def cut_out_background(screen, left, top, right, bottom):
+    """Guess which pixels inside the box are the pop-up and which are background.
+
+    Uses OpenCV's GrabCut: it learns the background colours from just outside
+    the box, then works out which pixels inside the box look different.
+    Returns a mask the size of the box: 255 = pop-up, 0 = background.
+
+    Why: a pop-up can appear anywhere, on top of different backgrounds. If
+    the background inside the box were compared too, the pop-up would look
+    "different" in every new spot and could be missed.
+    """
+    width, height = right - left, bottom - top
+    whole_box = np.full((height, width), 255, np.uint8)
+
+    # Work on a small area around the box only (fast).
+    pad = 20
+    x1, y1 = max(0, left - pad), max(0, top - pad)
+    x2, y2 = min(screen.shape[1], right + pad), min(screen.shape[0], bottom + pad)
+    area = np.ascontiguousarray(screen[y1:y2, x1:x2, ::-1])  # GrabCut wants BGR colours
+    marks = np.zeros(area.shape[:2], np.uint8)
+    try:
+        cv2.grabCut(area, marks, (left - x1, top - y1, width, height),
+                    np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_RECT)
+    except cv2.error:
+        return whole_box
+
+    keep = np.isin(marks, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8) * 255
+    keep = np.ascontiguousarray(keep[top - y1:bottom - y1, left - x1:right - x1])
+    # Shave 2 pixels off the edge of the pop-up, where it blends into the background.
+    keep = cv2.erode(keep, np.ones((3, 3), np.uint8), iterations=2)
+
+    # If almost nothing is left, the guess went wrong - use the whole box.
+    if (keep > 0).mean() < 0.15:
+        return whole_box
+    return keep
 
 
 def take_screenshot():
@@ -131,8 +175,8 @@ def grab_screen():
     return np.array(take_screenshot())
 
 
-def find_on_screen(screen, target):
-    """Look for `target` inside `screen`.
+def find_on_screen(screen, target, mask=None):
+    """Look for `target` inside `screen`, ignoring pixels where `mask` is 0.
 
     Returns (x, y, score) for the centre of the best match, or None if
     nothing is similar enough. `score` goes from 0 (no match) to 1 (perfect).
@@ -143,10 +187,16 @@ def find_on_screen(screen, target):
 
     # matchTemplate slides the target over the screen and gives every
     # position a similarity score. minMaxLoc then picks the best one.
-    scores = cv2.matchTemplate(screen, target, cv2.TM_CCOEFF_NORMED)
+    if mask is None:
+        scores = cv2.matchTemplate(screen, target, cv2.TM_CCOEFF_NORMED)
+    else:
+        scores = cv2.matchTemplate(screen, target, cv2.TM_CCOEFF_NORMED, mask=mask)
+    # Flat, single-colour areas of the screen can give nonsense scores
+    # (infinity or "not a number"). Treat those as "no match".
+    scores = np.nan_to_num(scores, nan=0.0, posinf=0.0, neginf=0.0)
     _, best_score, _, best_spot = cv2.minMaxLoc(scores)
 
-    if not np.isfinite(best_score) or best_score < MATCH_THRESHOLD:
+    if best_score < MATCH_THRESHOLD:
         return None
     left, top = best_spot
     return left + target_width // 2, top + target_height // 2, best_score
@@ -196,8 +246,8 @@ class Watcher:
             return
 
         screen = grab_screen()
-        for name, picture in targets:
-            found = find_on_screen(screen, picture)
+        for name, picture, mask in targets:
+            found = find_on_screen(screen, picture, mask)
             if found is None:
                 continue
             if not self.watching.is_set():  # paused while we were searching
@@ -371,13 +421,21 @@ class App:
             print("That box is too small - try again.")
             return
 
-        # Cut the chosen area out of the frozen screenshot and save it.
+        # Cut the chosen area out of the frozen screenshot. The background
+        # around the pop-up is made see-through so it is ignored later.
         picture = self.screenshot.crop((left, top, right, bottom))
+        keep = cut_out_background(np.array(self.screenshot), left, top, right, bottom)
+        picture.putalpha(Image.fromarray(keep))
         TARGETS_FOLDER.mkdir(exist_ok=True)
         name = datetime.now().strftime("target_%Y%m%d_%H%M%S.png")
         picture.save(TARGETS_FOLDER / name)
 
-        self.close_picture_window(f"Saved {name} ({right - left}x{bottom - top} pixels).")
+        kept = (keep > 0).mean()
+        if kept == 1:
+            detail = "the whole box is used"
+        else:
+            detail = f"{kept:.0%} is the pop-up, the rest is background and will be ignored"
+        self.close_picture_window(f"Saved {name} ({right - left}x{bottom - top} pixels: {detail}).")
         self.watcher.reload_targets()
         if not self.watcher.watching.is_set():
             print("Press F9 to start watching.")
@@ -406,6 +464,19 @@ def self_test():
     if found is None or found[:2] != (220, 120):
         raise RuntimeError(f"Picture search failed: {found}")
     print("Picture search OK")
+
+    # Same again, but only a round middle part is the "pop-up"; its corners
+    # show whatever background is there (random dots that differ).
+    round_patch = np.random.default_rng(3).integers(0, 256, (40, 40, 3), dtype=np.uint8)
+    circle = np.zeros((40, 40), np.uint8)
+    cv2.circle(circle, (20, 20), 18, 255, -1)
+    mask = cv2.merge([circle] * 3)
+    corners = np.random.default_rng(2).integers(0, 256, (40, 40, 3), dtype=np.uint8)
+    test_screen[300:340, 500:540] = np.where(mask > 0, round_patch, corners)
+    found = find_on_screen(test_screen, round_patch, mask)
+    if found is None or found[:2] != (520, 320):
+        raise RuntimeError(f"See-through picture search failed: {found}")
+    print("See-through picture search OK")
 
     listener = keyboard.Listener(on_press=lambda key: None)
     listener.start()
