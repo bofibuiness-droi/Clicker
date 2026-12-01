@@ -20,18 +20,32 @@ The keys work even while your game is the active window.
 
 ## Easiest: download Clicker.exe (no Python needed)
 
-GitHub builds `Clicker.exe` automatically every time code is pushed.
-
-1. On the GitHub page for this project, click the **Actions** tab.
-2. Click the newest run with a green tick ✅ named **Build Clicker.exe**.
-3. Scroll down to **Artifacts** and click **Clicker-exe**. A zip file downloads.
-4. Unzip it and put `Clicker.exe` in its own folder (e.g. `Documents\ClickerApp`).
+1. On the GitHub page for this project, click **Releases** (on the right side).
+2. Under the newest version, click **Clicker.exe** to download it.
+3. Put `Clicker.exe` in its own folder (e.g. `Documents\ClickerApp`).
    Your pictures are saved in a `targets` folder next to the exe.
-5. Double-click `Clicker.exe`. A black window opens with messages - keep it open.
+4. Double-click `Clicker.exe`. A black window opens with messages - keep it open.
 
 Windows may warn "Windows protected your PC" because the exe is not signed by a
 company. Click **More info → Run anyway**. School or work computers may block
 unknown programs completely - then use the Python way below.
+
+Want the very latest (unreleased) build? Open the **Actions** tab, click the
+newest green ✅ **Build Clicker.exe** run and download **Clicker-exe** under
+**Artifacts** (you must be logged in to GitHub).
+
+## Making a new release (for the owner)
+
+A release is made by pushing a *version tag*. GitHub then builds the exe,
+tests it and publishes it on the Releases page (takes about 5 minutes):
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Use a higher number for each new release: `v1.0.1` for small fixes,
+`v1.1.0` for new features, `v2.0.0` for big changes.
 
 ## Running with Python instead (Windows)
 
