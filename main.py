@@ -13,9 +13,14 @@ Keys (they work even while your game is the active window):
   F10 = quit
 
 Emergency stop: push your mouse into the TOP-LEFT corner of the screen.
+
+Your pictures are deleted when the program closes, so you start fresh
+each time (see DELETE_PICTURES_ON_EXIT below to change this).
 """
 
+import atexit
 import queue
+import shutil
 import sys
 import threading
 import time
@@ -84,6 +89,10 @@ WAIT_AFTER_CLICK_SECONDS = 1.0
 # Put the mouse back where it was after clicking (True) or leave it (False).
 MOVE_MOUSE_BACK = True
 
+# Delete the targets folder (all your saved pictures) every time the program
+# closes (True), or keep your pictures for next time (False).
+DELETE_PICTURES_ON_EXIT = True
+
 # The keys that control the program.
 KEY_NEW_TARGET = keyboard.Key.f8
 KEY_START_PAUSE = keyboard.Key.f9
@@ -111,7 +120,8 @@ def load_targets():
         if path.suffix.lower() not in (".png", ".jpg", ".jpeg", ".bmp"):
             continue
         try:
-            rgba = np.array(Image.open(path).convert("RGBA"))
+            with Image.open(path) as image:  # "with" closes the file afterwards
+                rgba = np.array(image.convert("RGBA"))
         except Exception as error:
             print(f"  Could not open {path.name}: {error}")
             continue
@@ -200,6 +210,63 @@ def find_on_screen(screen, target, mask=None):
         return None
     left, top = best_spot
     return left + target_width // 2, top + target_height // 2, best_score
+
+
+# ---------------------------------------------------------------------------
+# Deleting the pictures when the program closes
+# ---------------------------------------------------------------------------
+
+
+def delete_pictures_folder(folder=None):
+    """Delete the targets folder and every picture in it."""
+    folder = folder or TARGETS_FOLDER
+    if folder.exists():
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            print("Deleted the pictures folder.")
+
+
+# Windows calls this when the black window is closed with its X button, when
+# the user logs off, or when the computer shuts down. Those skip Python's
+# normal way of closing, so "atexit" alone would not catch them.
+_windows_close_handler = None
+
+
+def watch_for_window_closing():
+    """Ask Windows to tell us when the program's window is closed.
+
+    Returns True if that worked (always False on Mac/Linux).
+    """
+    global _windows_close_handler
+    if sys.platform != "win32":
+        return False
+
+    window_closed, logged_off, shutting_down = 2, 5, 6
+
+    def on_close(event):
+        if event in (window_closed, logged_off, shutting_down):
+            delete_pictures_folder()
+        return 0  # 0 = let Windows carry on closing as normal
+
+    from ctypes import wintypes
+
+    handler_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)
+    # Keep a reference, or Python would throw the handler away.
+    _windows_close_handler = handler_type(on_close)
+    return bool(ctypes.windll.kernel32.SetConsoleCtrlHandler(_windows_close_handler, True))
+
+
+def set_up_auto_delete():
+    """Make sure the pictures are deleted however the program is closed."""
+    if not DELETE_PICTURES_ON_EXIT:
+        return
+    # Leftovers from last time, in case it did not close properly
+    # (e.g. the computer lost power).
+    delete_pictures_folder()
+    # Normal closing: F10, or an error.
+    atexit.register(delete_pictures_folder)
+    # Closing the window with X, logging off, shutting down (Windows).
+    watch_for_window_closing()
 
 
 # ---------------------------------------------------------------------------
@@ -293,6 +360,8 @@ class App:
         print(__doc__)
         count = self.watcher.target_count()
         print(f"Target pictures loaded: {count} (folder: {TARGETS_FOLDER})")
+        if DELETE_PICTURES_ON_EXIT:
+            print("Pictures are deleted when the program closes.")
         if count == 0:
             print("Press F8 to take your first picture.")
         else:
@@ -488,6 +557,20 @@ def self_test():
     root.update()
     root.destroy()
     print("Windows (Tkinter) OK")
+
+    # Deleting a pictures folder (a test folder, not the real one).
+    test_folder = program_folder() / "self_test_pictures"
+    test_folder.mkdir(exist_ok=True)
+    (test_folder / "picture.png").write_bytes(b"test")
+    delete_pictures_folder(test_folder)
+    if test_folder.exists():
+        raise RuntimeError("Could not delete the test pictures folder")
+    print("Deleting pictures OK")
+
+    if sys.platform == "win32":
+        if not watch_for_window_closing():
+            raise RuntimeError("Could not ask Windows to report the window closing")
+        print("Window-close watcher OK")
     print("Self-test passed.")
 
 
@@ -496,6 +579,7 @@ if __name__ == "__main__":
         self_test()
     else:
         try:
+            set_up_auto_delete()
             App().run()
         except Exception:
             traceback.print_exc()
