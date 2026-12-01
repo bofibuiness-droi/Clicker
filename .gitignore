@@ -2,3 +2,6 @@
 __pycache__/
 *.pyc
 .venv/
+self_test_log.txt
+targets/
+self_test_pictures/

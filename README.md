@@ -6,17 +6,39 @@ You take a picture of something in your game, for example the golden cookie in
 Cookie Clicker or a "collect reward" button in an AFK game. The program then
 watches your screen and clicks that thing every time it pops up.
 
-## Controls
+## Using Clicker
+
+Everything happens in the Clicker window:
+
+1. Open your game and wait for the thing you want clicked to appear.
+2. Click **+ Add picture**. The screen freezes - drag a box around the thing and
+   let go. It appears in the **Pictures to click** list.
+3. Click **▶ Start**. The dot turns green and Clicker clicks your pictures
+   whenever they appear. Click **■ Stop** to stop.
+
+The window also shows how often each picture was clicked, lets you remove a
+picture (✕), and has an **Activity** list of everything Clicker did.
+Clicker never clicks inside its own window - move it out of the way of the game.
+
+### Settings (in the window)
+
+| Setting | What it does |
+|---------|--------------|
+| **Match strictness** | How alike something must look to your picture. Lower it if pop-ups are missed; raise it if wrong things get clicked. |
+| **Check the screen every** | How often the screen is searched (0.25 - 2 seconds). |
+| **Move the mouse back after clicking** | Puts your mouse back where it was after each click. |
+
+### Keys
+
+These work even while your game is the active window:
 
 | Key | What it does |
 |-----|--------------|
-| **F8**  | Take a picture of something to click: drag a box around it (Esc or right-click cancels) |
-| **F9**  | Start / pause watching |
+| **F8**  | Add picture (Esc or right-click cancels) |
+| **F9**  | Start / stop |
 | **F10** | Quit |
 
 **Emergency stop:** push your mouse into the **top-left corner** of the screen.
-
-The keys work even while your game is the active window.
 
 ## Easiest: download Clicker.exe (no Python needed)
 
@@ -24,7 +46,7 @@ The keys work even while your game is the active window.
 2. Under the newest version, click **Clicker.exe** to download it.
 3. Put `Clicker.exe` in its own folder (e.g. `Documents\ClickerApp`).
    Your pictures are saved in a `targets` folder next to the exe.
-4. Double-click `Clicker.exe`. A black window opens with messages - keep it open.
+4. Double-click `Clicker.exe`. The Clicker window opens.
 
 Windows may warn "Windows protected your PC" because the exe is not signed by a
 company. Click **More info → Run anyway**. School or work computers may block
@@ -67,17 +89,12 @@ Use a higher number for each new release: `v1.0.1` for small fixes,
 python main.py
 ```
 
-Then:
+The Clicker window opens - see **Using Clicker** above.
 
-1. Open your game and wait for the thing you want clicked to appear.
-2. Press **F8**. The screen freezes. Drag a box tightly around the thing and let go.
-   The picture is saved in the `targets` folder.
-3. Press **F9**. The program now clicks that thing whenever it shows up.
+## Your pictures are deleted when Clicker closes
 
-You can add as many pictures as you like while the program is running.
-
-**Your pictures are deleted when the program closes** - whether you press F10,
-click the window's X, log off or shut down the computer - so each time you start
+Whether you press F10, click the window's X, log off or shut down the computer,
+the `targets` folder with your pictures is deleted, so each time you start
 with a clean slate. (If the program could not clean up, e.g. after a power cut,
 the leftovers are deleted the next time it starts.) Want to keep your pictures
 between runs? Run with Python and set `DELETE_PICTURES_ON_EXIT = False` near the
@@ -97,10 +114,10 @@ top of `main.py`.
 - Play in **windowed** or **borderless** mode. In some "exclusive fullscreen" games
   screenshots come out black, so nothing can be found.
 - Only your **main monitor** is watched.
-- Settings such as how similar a match must be (`MATCH_THRESHOLD`) and how often
-  the screen is checked are at the top of `main.py`, with explanations.
-  - Things not getting clicked? Lower `MATCH_THRESHOLD` a little (e.g. `0.75`).
-  - Wrong things getting clicked? Raise it (e.g. `0.92`).
+- Pop-ups hidden behind the Clicker window cannot be seen - keep it to the side.
+- Things not getting clicked? Lower **Match strictness** a little (e.g. 75%).
+  Wrong things getting clicked? Raise it (e.g. 92%).
+- The starting values of the settings are at the top of `main.py`, with explanations.
 
 ## Be fair
 
@@ -109,6 +126,7 @@ auto-clickers in their rules and can ban your account for using them.
 
 ## How it works (for the curious)
 
+- `tkinter` (built into Python) draws the Clicker window.
 - `pynput` listens for the F8/F9/F10 keys.
 - `Pillow` takes screenshots and saves your pictures.
 - `OpenCV` slides each picture over the screenshot and scores how similar every
