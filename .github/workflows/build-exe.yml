@@ -42,6 +42,40 @@ jobs:
           .\dist\Clicker.exe --self-test
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Test that closing the window (X button) deletes the pictures
+        run: |
+          # Start the program in the classic black console window (conhost),
+          # like a double-click on a standard Windows setup.
+          $exe = (Resolve-Path dist\Clicker.exe).Path
+          $console = Start-Process -FilePath conhost.exe -ArgumentList "`"$exe`"" -WorkingDirectory dist -PassThru
+          Start-Sleep -Seconds 20   # the .exe unpacks itself first
+
+          $app = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($console.Id) AND Name='Clicker.exe'"
+          if (-not $app) {
+            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($console.Id)" | Format-Table ProcessId, Name
+            throw "The program is not running"
+          }
+          "Program running as process $($app.ProcessId) in console window process $($console.Id)"
+
+          # Pretend the user saved a picture.
+          New-Item -ItemType Directory -Force dist\targets | Out-Null
+          Set-Content dist\targets\picture.png "test"
+
+          # Close its window exactly like clicking X.
+          python .github\scripts\close_console_window.py $app.ProcessId
+          if ($LASTEXITCODE -ne 0) { throw "Could not close the program's window" }
+          Start-Sleep -Seconds 10
+          if (Get-Process -Id $app.ProcessId -ErrorAction SilentlyContinue) {
+            "The program is still running - stopping it."
+            Stop-Process -Id $app.ProcessId -Force -ErrorAction SilentlyContinue
+          } else {
+            "The program closed."
+          }
+          Stop-Process -Id $console.Id -Force -ErrorAction SilentlyContinue
+
+          if (Test-Path dist\targets) { throw "The pictures folder was NOT deleted when the window was closed" }
+          "Pictures folder was deleted when the window was closed - OK"
+
       - name: Upload the .exe
         uses: actions/upload-artifact@v4
         with:

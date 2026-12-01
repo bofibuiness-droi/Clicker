@@ -74,14 +74,26 @@ Then:
    The picture is saved in the `targets` folder.
 3. Press **F9**. The program now clicks that thing whenever it shows up.
 
-You can add as many pictures as you like. To remove one, delete its file from the
-`targets` folder (restart the program afterwards). You can also give the files
-clearer names, like `golden_cookie.png`.
+You can add as many pictures as you like while the program is running.
+
+**Your pictures are deleted when the program closes** - whether you press F10,
+click the window's X, log off or shut down the computer - so each time you start
+with a clean slate. (If the program could not clean up, e.g. after a power cut,
+the leftovers are deleted the next time it starts.) Want to keep your pictures
+between runs? Run with Python and set `DELETE_PICTURES_ON_EXIT = False` near the
+top of `main.py`.
 
 ## Tips
 
-- **Draw the box tight** around the thing, with as little background as possible.
-  Background that changes (moving scenery, numbers) makes it harder to recognise.
+- **Pop-ups can appear anywhere.** Every half-second the whole screen is searched
+  again from scratch, so it does not matter where a pop-up shows up.
+- **Background is ignored.** When you take a picture, the program works out which
+  part of your box is the pop-up and makes the rest see-through (open the picture
+  in the `targets` folder to see what it kept). This way a pop-up is still found
+  when it appears over a different background.
+- **Draw the box fairly tight** around the thing - a little background is fine.
+- You can also put your own PNG pictures in the `targets` folder. See-through
+  parts of a PNG are ignored when searching.
 - Play in **windowed** or **borderless** mode. In some "exclusive fullscreen" games
   screenshots come out black, so nothing can be found.
 - Only your **main monitor** is watched.
