@@ -1,0 +1,4 @@
+# Files Python makes by itself - no need to save them in Git.
+__pycache__/
+*.pyc
+.venv/
