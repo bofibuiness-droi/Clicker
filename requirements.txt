@@ -1,0 +1,7 @@
+# Libraries this program needs. Install them all with:
+#   python -m pip install -r requirements.txt
+pyautogui
+opencv-python
+numpy
+pillow
+pynput
