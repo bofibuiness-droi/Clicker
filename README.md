@@ -74,9 +74,14 @@ Then:
    The picture is saved in the `targets` folder.
 3. Press **F9**. The program now clicks that thing whenever it shows up.
 
-You can add as many pictures as you like. To remove one, delete its file from the
-`targets` folder (restart the program afterwards). You can also give the files
-clearer names, like `golden_cookie.png`.
+You can add as many pictures as you like while the program is running.
+
+**Your pictures are deleted when the program closes** - whether you press F10,
+click the window's X, log off or shut down the computer - so each time you start
+with a clean slate. (If the program could not clean up, e.g. after a power cut,
+the leftovers are deleted the next time it starts.) Want to keep your pictures
+between runs? Run with Python and set `DELETE_PICTURES_ON_EXIT = False` near the
+top of `main.py`.
 
 ## Tips
 
