@@ -32,46 +32,39 @@ jobs:
 
       - name: Build the .exe
         run: >
-          pyinstaller --onefile --name Clicker
+          pyinstaller --onefile --windowed --name Clicker
           --hidden-import pynput.keyboard._win32
           --hidden-import pynput.mouse._win32
           main.py
 
       - name: Test the .exe
         run: |
-          .\dist\Clicker.exe --self-test
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # The .exe has no console, so the self-test writes its results to a file.
+          $test = Start-Process -FilePath .\dist\Clicker.exe -ArgumentList "--self-test" -WorkingDirectory dist -Wait -PassThru
+          Get-Content dist\self_test_log.txt
+          if ($test.ExitCode -ne 0) { throw "The self-test failed" }
 
       - name: Test that closing the window (X button) deletes the pictures
         run: |
-          # Start the program in the classic black console window (conhost),
-          # like a double-click on a standard Windows setup.
-          $exe = (Resolve-Path dist\Clicker.exe).Path
-          $console = Start-Process -FilePath conhost.exe -ArgumentList "`"$exe`"" -WorkingDirectory dist -PassThru
+          # Start the program, like a double-click.
+          $app = Start-Process -FilePath .\dist\Clicker.exe -WorkingDirectory dist -PassThru
           Start-Sleep -Seconds 20   # the .exe unpacks itself first
-
-          $app = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($console.Id) AND Name='Clicker.exe'"
-          if (-not $app) {
-            Get-CimInstance Win32_Process -Filter "ParentProcessId=$($console.Id)" | Format-Table ProcessId, Name
-            throw "The program is not running"
-          }
-          "Program running as process $($app.ProcessId) in console window process $($console.Id)"
+          if ($app.HasExited) { throw "The program closed by itself" }
 
           # Pretend the user saved a picture.
           New-Item -ItemType Directory -Force dist\targets | Out-Null
-          Set-Content dist\targets\picture.png "test"
+          Set-Content dist\targets\picture_1.png "test"
 
-          # Close its window exactly like clicking X.
-          python .github\scripts\close_console_window.py $app.ProcessId
-          if ($LASTEXITCODE -ne 0) { throw "Could not close the program's window" }
+          # Close the Clicker window exactly like clicking X.
+          python .github\scripts\close_window.py Clicker
+          if ($LASTEXITCODE -ne 0) { throw "Could not find the Clicker window" }
           Start-Sleep -Seconds 10
-          if (Get-Process -Id $app.ProcessId -ErrorAction SilentlyContinue) {
-            "The program is still running - stopping it."
-            Stop-Process -Id $app.ProcessId -Force -ErrorAction SilentlyContinue
-          } else {
+          if ($app.HasExited) {
             "The program closed."
+          } else {
+            "The program is still running - stopping it."
+            Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue
           }
-          Stop-Process -Id $console.Id -Force -ErrorAction SilentlyContinue
 
           if (Test-Path dist\targets) { throw "The pictures folder was NOT deleted when the window was closed" }
           "Pictures folder was deleted when the window was closed - OK"
