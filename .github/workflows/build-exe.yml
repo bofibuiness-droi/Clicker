@@ -1,11 +1,17 @@
 # Builds Clicker.exe on a Windows computer in the cloud every time code is
 # pushed to GitHub. Download it from the "Actions" tab: open the newest run
 # and click "Clicker-exe" under "Artifacts".
+#
+# Pushing a version tag (e.g. v1.0.0) also publishes a GitHub Release with
+# Clicker.exe attached, on the "Releases" page of the repository.
 name: Build Clicker.exe
 
 on:
   push:
   workflow_dispatch:   # adds a "Run workflow" button on the Actions tab
+
+permissions:
+  contents: write      # allows the job to create releases
 
 jobs:
   build:
@@ -41,3 +47,10 @@ jobs:
         with:
           name: Clicker-exe
           path: dist/Clicker.exe
+
+      - name: Publish a release (only for version tags like v1.0.0)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Clicker.exe
+          generate_release_notes: true
